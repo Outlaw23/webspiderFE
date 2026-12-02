@@ -1,0 +1,50 @@
+name: Deploy frontend
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository ophalen
+        uses: actions/checkout@v4
+
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Dependencies installeren
+        run: npm ci
+        working-directory: frontend
+
+      - name: Lint uitvoeren
+        run: npm run lint
+        working-directory: frontend
+
+      - name: Frontend bouwen
+        run: npm run build
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: https://hadolanguage.nl
+
+      - name: Bestanden naar NAS kopiëren
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.NAS_HOST }}
+          username: ${{ secrets.NAS_USER }}
+          key: ${{ secrets.NAS_SSH_KEY }}
+          port: 22
+          source: "frontend/dist/*"
+          target: "/volume1/web"
+          strip_components: 2
+          overwrite: true
