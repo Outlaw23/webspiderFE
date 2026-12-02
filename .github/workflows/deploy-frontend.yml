@@ -1,8 +1,10 @@
+
 name: Deploy frontend
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -13,9 +15,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Repository ophalen
       - name: Repository ophalen
         uses: actions/checkout@v4
 
+      # Node.js instellen
       - name: Node.js instellen
         uses: actions/setup-node@v4
         with:
@@ -23,20 +27,45 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      # Dependencies installeren
       - name: Dependencies installeren
         run: npm ci
         working-directory: frontend
 
+      # Lint uitvoeren
       - name: Lint uitvoeren
         run: npm run lint
         working-directory: frontend
 
+      # Frontend bouwen
       - name: Frontend bouwen
         run: npm run build
         working-directory: frontend
         env:
           VITE_API_BASE_URL: https://hadolanguage.nl
 
+      # SSH-key controleren
+      - name: SSH-key controleren
+        env:
+          SSH_KEY: ${{ secrets.NAS_SSH_KEY }}
+        run: |
+          if [ -z "$SSH_KEY" ]; then
+            echo "ERROR: SSH key ontbreekt!"
+            exit 1
+          fi
+
+          if ! printf '%s\n' "$SSH_KEY" | grep -q "BEGIN OPENSSH PRIVATE KEY"; then
+            echo "ERROR: Geen geldige OpenSSH private key gevonden!"
+            exit 1
+          fi
+
+          echo "SSH private key is aanwezig."
+          echo "Eerste regel:"
+          printf '%s\n' "$SSH_KEY" | head -n 1
+          echo "Laatste regel:"
+          printf '%s\n' "$SSH_KEY" | tail -n 1
+
+      # Bestanden naar NAS kopiëren
       - name: Bestanden naar NAS kopiëren
         uses: appleboy/scp-action@v1
         with:
