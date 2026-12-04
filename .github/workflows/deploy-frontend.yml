@@ -44,40 +44,30 @@ jobs:
         env:
           VITE_API_BASE_URL: https://hadolanguage.nl
 
-      # SSH-key controleren
-      - name: SSH-key controleren
+      # SSH-key instellen
+      - name: SSH-key instellen
         env:
           SSH_KEY: ${{ secrets.NAS_SSH_KEY }}
+          NAS_HOST: ${{ secrets.NAS_HOST }}
         run: |
           set -eu
 
-          if [ -z "$SSH_KEY" ]; then
-            echo "ERROR: SSH key ontbreekt"
-            exit 1
-          fi
+          mkdir -p ~/.ssh
 
-          KEY_FILE=$(mktemp)
-          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
 
-          printf '%s\n' "$SSH_KEY" > "$KEY_FILE"
-          chmod 600 "$KEY_FILE"
+          ssh-keyscan -H "$NAS_HOST" >> ~/.ssh/known_hosts
 
-          if ! ssh-keygen -y -f "$KEY_FILE" > /dev/null; then
-            echo "ERROR: Private key kan niet worden gelezen"
-            exit 1
-          fi
+      # Frontend synchroniseren met NAS
+      - name: Frontend synchroniseren met NAS
+        env:
+          NAS_HOST: ${{ secrets.NAS_HOST }}
+          NAS_USER: ${{ secrets.NAS_USER }}
+        run: |
+          set -eu
 
-          echo "Private SSH key is geldig."
-
-      # Bestanden naar NAS kopiëren
-      - name: Bestanden naar NAS kopiëren
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.NAS_HOST }}
-          username: ${{ secrets.NAS_USER }}
-          key: ${{ secrets.NAS_SSH_KEY }}
-          port: 22
-          source: "frontend/dist/*"
-          target: "/volume1/web"
-          strip_components: 2
-          overwrite: true
+          rsync -avz --delete \
+            -e "ssh -i ~/.ssh/id_ed25519" \
+            frontend/dist/ \
+            "$NAS_USER@$NAS_HOST:/volume1/web/"
