@@ -49,21 +49,25 @@ jobs:
         env:
           SSH_KEY: ${{ secrets.NAS_SSH_KEY }}
         run: |
+          set -eu
+
           if [ -z "$SSH_KEY" ]; then
-            echo "ERROR: SSH key ontbreekt!"
+            echo "ERROR: SSH key ontbreekt"
             exit 1
           fi
 
-          if ! printf '%s\n' "$SSH_KEY" | grep -q "BEGIN OPENSSH PRIVATE KEY"; then
-            echo "ERROR: Geen geldige OpenSSH private key gevonden!"
+          KEY_FILE=$(mktemp)
+          trap 'rm -f "$KEY_FILE"' EXIT
+
+          printf '%s\n' "$SSH_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+
+          if ! ssh-keygen -y -f "$KEY_FILE" > /dev/null; then
+            echo "ERROR: Private key kan niet worden gelezen"
             exit 1
           fi
 
-          echo "SSH private key is aanwezig."
-          echo "Eerste regel:"
-          printf '%s\n' "$SSH_KEY" | head -n 1
-          echo "Laatste regel:"
-          printf '%s\n' "$SSH_KEY" | tail -n 1
+          echo "Private SSH key is geldig."
 
       # Bestanden naar NAS kopiëren
       - name: Bestanden naar NAS kopiëren
