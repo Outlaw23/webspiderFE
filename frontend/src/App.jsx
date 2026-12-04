@@ -9,7 +9,7 @@ import Info from "./pages/info/Info";
 
 function App() {
     return (
-        <BrowserRouter basename="/public">
+        <BrowserRouter>
             <Routes>
                 <Route element={<Layout />}>
                     <Route path="/" element={<Home />} />
