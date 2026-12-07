@@ -42,7 +42,7 @@ jobs:
         run: npm run build
         working-directory: frontend
         env:
-          VITE_API_BASE_URL: https://hadolanguage.nl
+          VITE_API_BASE_URL: https://api.hadolanguage.nl
 
       # SSH-key controleren
       - name: SSH-key controleren
